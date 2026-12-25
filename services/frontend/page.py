@@ -12,7 +12,7 @@ button{margin-top:14px;padding:10px 16px;font:inherit;background:#14532d;color:#
 table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid #e3e9e5}
 #message{min-height:24px;font-weight:600}#message.error{color:#a11}footer{text-align:center;padding:16px;color:#53635a}
 </style></head><body>
-<header><h1>ShopOps Store</h1></header>
+<header><h1>ShopOps Store - New Version</h1></header>
 <main>
 <div id="message" class="wide" role="status"></div>
 <section><h2>Register customer</h2><form id="user-form">
