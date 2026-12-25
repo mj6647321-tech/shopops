@@ -21,7 +21,7 @@ spec:
           env:
             - {name: APP_VERSION, value: "__TAG__"}
           resources:
-            requests: {cpu: 100m, memory: 96Mi}
+            requests: {cpu: 75m, memory: 96Mi}
             limits: {cpu: 300m, memory: 256Mi}
           startupProbe:
             httpGet: {path: /health, port: 5000}
