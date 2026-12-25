@@ -1,0 +1,28 @@
+global: {scrape_interval: 10s, evaluation_interval: 10s}
+scrape_configs:
+  # Application metrics from pods annotated with prometheus.io/scrape
+  - job_name: application
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: {names: [shopops]}
+    relabel_configs:
+      - {source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape], action: keep, regex: "true"}
+      - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+        action: replace
+        regex: '([^:]+)(?::\d+)?;(\d+)'
+        replacement: '$1:$2'
+        target_label: __address__
+      - {source_labels: [__meta_kubernetes_pod_name], target_label: pod}
+  # Pod CPU and memory from the kubelet's cAdvisor
+  - job_name: cadvisor
+    scheme: https
+    tls_config: {ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
+    bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    kubernetes_sd_configs: [{role: node}]
+    relabel_configs:
+      - {target_label: __address__, replacement: "kubernetes.default.svc:443"}
+      - {source_labels: [__meta_kubernetes_node_name], target_label: __metrics_path__, replacement: "/api/v1/nodes/$1/proxy/metrics/cadvisor"}
+  # Replicas, restarts and pod readiness
+  - job_name: kube-state-metrics
+    honor_labels: true
+    static_configs: [{targets: ["kube-state-metrics:8080"]}]

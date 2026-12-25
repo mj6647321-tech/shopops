@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: product-service, namespace: shopops}
+spec:
+  # replicas is left out because the HPA owns it
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector: {matchLabels: {app: product-service}}
+  template:
+    metadata:
+      labels: {app: product-service}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "5000"
+    spec:
+      containers:
+        - name: product-service
+          image: __REGISTRY__/shopops-product-service:__TAG__
+          ports: [{containerPort: 5000}]
+          env:
+            - {name: APP_VERSION, value: "__TAG__"}
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: shopops-db, key: url}}
+          resources:
+            requests: {cpu: 100m, memory: 96Mi}
+            limits: {cpu: 300m, memory: 256Mi}
+          startupProbe:
+            httpGet: {path: /health, port: 5000}
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            httpGet: {path: /health, port: 5000}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /health, port: 5000}
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 5
+          # Lets the Service stop sending traffic before the pod exits.
+          lifecycle: {preStop: {exec: {command: [sleep, "8"]}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: product-service, namespace: shopops}
+spec:
+  selector: {app: product-service}
+  ports: [{port: 5000, targetPort: 5000}]

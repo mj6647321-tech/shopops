@@ -1,0 +1,56 @@
+# Temporary copy of the application used by the Selenium stage.
+x-db: &db
+  DATABASE_URL: postgresql+psycopg2://shop:testpass@postgres:5432/shop
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: shop, POSTGRES_PASSWORD: testpass, POSTGRES_DB: shop}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shop -h 127.0.0.1"]
+      interval: 3s
+      retries: 20
+  user-service:
+    image: ${REGISTRY:-local}/shopops-user-service:${TAG:-dev}
+    build: services/user-service
+    environment: {<<: *db}
+    depends_on: {postgres: {condition: service_healthy}}
+  product-service:
+    image: ${REGISTRY:-local}/shopops-product-service:${TAG:-dev}
+    build: services/product-service
+    environment: {<<: *db}
+    depends_on: {postgres: {condition: service_healthy}}
+  order-service:
+    image: ${REGISTRY:-local}/shopops-order-service:${TAG:-dev}
+    build: services/order-service
+    environment: {<<: *db}
+    depends_on: {postgres: {condition: service_healthy}}
+  frontend:
+    image: ${REGISTRY:-local}/shopops-frontend:${TAG:-dev}
+    build: services/frontend
+    environment: {APP_VERSION: "${TAG:-dev}"}
+    depends_on: [user-service, product-service, order-service]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests as r; [r.get('http://localhost:5000/api/'+x, timeout=5).raise_for_status() for x in ('users','products','orders')]"]
+      interval: 5s
+      timeout: 20s
+      retries: 20
+  chrome:
+    image: selenium/standalone-chrome:latest
+    shm_size: 1gb
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:4444/wd/hub/status | grep -q '\"ready\": true'"]
+      interval: 5s
+      retries: 20
+  tests:
+    profiles: [tests]
+    build: functional-tests
+    image: local/shopops-functional-tests:${TAG:-dev}
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      BASE_URL: http://frontend:5000
+      SELENIUM_URL: http://chrome:4444/wd/hub
+      HOME: /tmp
+    volumes: ["./reports:/reports"]
+    depends_on:
+      frontend: {condition: service_healthy}
+      chrome: {condition: service_healthy}
