@@ -55,4 +55,4 @@ def test_complete_order_workflow(browser):
 def test_out_of_stock_shows_error(browser):
     wait_message(browser, "Registered " + register(browser))
     order(browser, "Limited Edition Webcam", 1)
-    wait_message(browser, "wrong text")
+    wait_message(browser, "not enough stock")
